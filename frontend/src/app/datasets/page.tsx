@@ -1,7 +1,8 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { ChangeEvent } from "react";
 import Link from "next/link";
 
 const API_URL =
@@ -21,6 +22,8 @@ export default function DatasetsPage() {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   async function fetchDatasets() {
     setLoading(true);
@@ -48,9 +51,7 @@ export default function DatasetsPage() {
     fetchDatasets();
   }, []);
 
-  async function handleUpload(
-    event: React.ChangeEvent<HTMLInputElement>
-  ) {
+  async function handleUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
 
     if (!file) return;
@@ -82,7 +83,10 @@ export default function DatasetsPage() {
       );
     } finally {
       setUploading(false);
-      event.target.value = "";
+
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
     }
   }
 
@@ -130,7 +134,6 @@ export default function DatasetsPage() {
   return (
     <main className="min-h-screen bg-slate-50 p-6 text-slate-900 md:p-10">
       <div className="mx-auto max-w-6xl">
-
         <div className="mb-8">
           <p className="text-sm text-slate-500">
             WORKSPACE / DATASETS
@@ -155,17 +158,23 @@ export default function DatasetsPage() {
             Supported formats: CSV and Excel (.xlsx). Maximum file size: 10 MB.
           </p>
 
-          <label className="mt-5 inline-flex cursor-pointer items-center rounded-lg bg-emerald-700 px-6 py-3 text-sm font-medium text-white transition hover:bg-emerald-800">
-            {uploading ? "Uploading..." : "+ Choose Dataset"}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".csv,.xlsx"
+            className="hidden"
+            disabled={uploading}
+            onChange={handleUpload}
+          />
 
-            <input
-              type="file"
-              accept=".csv,.xlsx"
-              className="hidden"
-              disabled={uploading}
-              onChange={handleUpload}
-            />
-          </label>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploading}
+            className="mt-5 inline-flex items-center rounded-lg bg-emerald-700 px-6 py-3 text-sm font-medium text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {uploading ? "Uploading..." : "+ Choose Dataset"}
+          </button>
         </section>
 
         {/* Messages */}
@@ -195,6 +204,7 @@ export default function DatasetsPage() {
             </div>
 
             <button
+              type="button"
               onClick={fetchDatasets}
               disabled={loading}
               className="rounded-lg border border-slate-200 px-4 py-2 text-sm hover:bg-slate-50 disabled:opacity-50"
@@ -248,6 +258,7 @@ export default function DatasetsPage() {
 
                       <td className="px-3 py-4">
                         <button
+                          type="button"
                           onClick={() => handleDelete(dataset.id)}
                           className="rounded-md px-3 py-2 text-red-600 hover:bg-red-50"
                         >
@@ -261,7 +272,6 @@ export default function DatasetsPage() {
             </div>
           )}
         </section>
-
       </div>
     </main>
   );
