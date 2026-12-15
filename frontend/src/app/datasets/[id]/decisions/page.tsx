@@ -4,9 +4,7 @@
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import Link from "next/link";
-
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8001";
+import { API_URL } from "@/lib/api";
 
 type ApiResult = Record<string, any>;
 

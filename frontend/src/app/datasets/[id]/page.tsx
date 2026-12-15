@@ -5,9 +5,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import VisualizationsPanel from "./VisualizationsPanel";
-
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8001";
+import { API_URL } from "@/lib/api";
 
 type Dataset = {
   id: string;

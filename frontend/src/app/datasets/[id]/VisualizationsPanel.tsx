@@ -4,6 +4,7 @@
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import type { Data, Layout, Config } from "plotly.js";
+import { API_URL } from "@/lib/api";
 
 
 const Plot = dynamic(() => import("react-plotly.js"), {
@@ -14,9 +15,6 @@ const Plot = dynamic(() => import("react-plotly.js"), {
     </p>
   ),
 });
-
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
 type Chart = {
   chart_type: string;

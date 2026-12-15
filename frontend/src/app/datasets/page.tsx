@@ -1,12 +1,10 @@
-
+﻿
 "use client";
 
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import Link from "next/link";
-
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+import { API_URL } from "@/lib/api";
 
 type Dataset = {
   id: string;
