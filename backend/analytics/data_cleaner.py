@@ -1,4 +1,41 @@
+
+import math
+
+import numpy as np
 import pandas as pd
+
+
+def to_json_safe(value):
+    """Convert Pandas and NumPy values into JSON-compatible values."""
+
+    if value is None or value is pd.NA or value is pd.NaT:
+        return None
+
+    if isinstance(value, dict):
+        return {
+            str(key): to_json_safe(item)
+            for key, item in value.items()
+        }
+
+    if isinstance(value, (list, tuple)):
+        return [to_json_safe(item) for item in value]
+
+    if isinstance(value, np.generic):
+        value = value.item()
+
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+
+    if isinstance(value, (pd.Timestamp, pd.Timedelta)):
+        return value.isoformat()
+
+    if isinstance(value, (str, int, bool)):
+        return value
+
+    if isinstance(value, np.ndarray):
+        return to_json_safe(value.tolist())
+
+    return str(value)
 
 
 def handle_missing_values(
@@ -8,6 +45,11 @@ def handle_missing_values(
     """
     Handle missing values using a selected strategy.
     """
+
+    if strategy not in {"median", "mean"}:
+        raise ValueError(
+            "Strategy must be either 'median' or 'mean'."
+        )
 
     cleaned_df = df.copy()
 
@@ -20,20 +62,21 @@ def handle_missing_values(
                 if strategy == "median":
                     fill_value = cleaned_df[column].median()
 
-                elif strategy == "mean":
+                else:
                     fill_value = cleaned_df[column].mean()
 
-                else:
-                    raise ValueError(
-                        "Strategy must be either 'median' or 'mean'."
-                    )
-
             else:
-                fill_value = cleaned_df[column].mode()[0]
+                modes = cleaned_df[column].mode()
+
+                if modes.empty:
+                    continue
+
+                fill_value = modes.iloc[0]
 
             cleaned_df[column] = cleaned_df[column].fillna(fill_value)
 
     return cleaned_df
+
 
 def remove_duplicates(df: pd.DataFrame) -> pd.DataFrame:
     """
@@ -46,6 +89,7 @@ def remove_duplicates(df: pd.DataFrame) -> pd.DataFrame:
 
     return cleaned_df
 
+
 def clean_dataset(
     df: pd.DataFrame,
     strategy: str = "median"
@@ -56,25 +100,25 @@ def clean_dataset(
 
     original_rows = len(df)
 
-    # Standardize column names
+    # Standardize column names.
     cleaned_df = standardize_column_names(df)
 
-    # Count missing values before cleaning
+    # Count missing values before cleaning.
     missing_before = int(cleaned_df.isnull().sum().sum())
 
-    # Handle missing values
+    # Handle missing values.
     cleaned_df = handle_missing_values(cleaned_df, strategy)
 
-    # Count missing values after cleaning
+    # Count missing values after cleaning.
     missing_after = int(cleaned_df.isnull().sum().sum())
 
-    # Count duplicate rows before removing them
+    # Count duplicate rows before removing them.
     duplicates_removed = int(cleaned_df.duplicated().sum())
 
-    # Remove duplicates
+    # Remove duplicates.
     cleaned_df = remove_duplicates(cleaned_df)
 
-    # Detect potential outliers
+    # Detect potential outliers.
     outlier_report = detect_outliers(cleaned_df)
 
     cleaned_rows = len(cleaned_df)
@@ -90,7 +134,8 @@ def clean_dataset(
         "outlier_report": outlier_report
     }
 
-    return cleaned_df, report
+    return cleaned_df, to_json_safe(report)
+
 
 def standardize_column_names(df: pd.DataFrame) -> pd.DataFrame:
     """
@@ -108,6 +153,7 @@ def standardize_column_names(df: pd.DataFrame) -> pd.DataFrame:
 
     return cleaned_df
 
+
 def detect_outliers(df: pd.DataFrame) -> dict:
     """
     Detect potential outliers in meaningful numerical columns using IQR.
@@ -119,7 +165,7 @@ def detect_outliers(df: pd.DataFrame) -> dict:
 
     for column in numerical_columns:
 
-        # Skip identifier and target/label columns
+        # Skip identifier and target/label columns.
         column_name = column.lower()
 
         if (
@@ -128,7 +174,7 @@ def detect_outliers(df: pd.DataFrame) -> dict:
         ):
             continue
 
-        # Skip binary numerical columns such as 0 and 1
+        # Skip binary numerical columns such as 0 and 1.
         if df[column].nunique(dropna=True) <= 2:
             continue
 
@@ -152,4 +198,4 @@ def detect_outliers(df: pd.DataFrame) -> dict:
             "upper_bound": float(upper_bound)
         }
 
-    return outlier_report
+    return to_json_safe(outlier_report)

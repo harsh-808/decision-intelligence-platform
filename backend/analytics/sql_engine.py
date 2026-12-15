@@ -1,6 +1,7 @@
 
 import re
 import time
+import threading
 
 import duckdb
 import pandas as pd
@@ -40,7 +41,7 @@ def validate_query(query: str) -> str:
             f"SQL query cannot exceed {MAX_QUERY_LENGTH} characters."
         )
 
-    # Remove comments for validation.
+    # Remove SQL comments for validation.
     validation_query = re.sub(
         r"/\*.*?\*/|--[^\n]*",
         " ",
@@ -51,8 +52,9 @@ def validate_query(query: str) -> str:
     if not validation_query:
         raise ValueError("SQL query cannot be empty.")
 
-    # Allow one optional trailing semicolon.
-    validation_query = validation_query.rstrip(";").strip()
+    # Allow at most one optional trailing semicolon.
+    if validation_query.endswith(";"):
+        validation_query = validation_query[:-1].strip()
 
     if ";" in validation_query:
         raise ValueError("Multiple SQL statements are not allowed.")
@@ -84,6 +86,7 @@ def execute_sql_query(
     Execute a restricted read-only SQL query on an uploaded DataFrame.
 
     The DataFrame is registered as a temporary table named 'dataset'.
+    Query execution and result fetching are subject to a time limit.
     """
 
     if not isinstance(df, pd.DataFrame):
@@ -103,6 +106,7 @@ def execute_sql_query(
     query = validate_query(query)
 
     connection = None
+    timeout_timer = None
 
     try:
         connection = duckdb.connect(
@@ -116,10 +120,13 @@ def execute_sql_query(
 
         connection.register("dataset", df)
 
-        # Set a maximum execution time for this query.
-        connection.execute(
-            f"SET statement_timeout = '{QUERY_TIMEOUT_SECONDS}s'"
+        # Interrupt the query if execution exceeds the time limit.
+        timeout_timer = threading.Timer(
+            QUERY_TIMEOUT_SECONDS,
+            connection.interrupt
         )
+        timeout_timer.daemon = True
+        timeout_timer.start()
 
         start_time = time.perf_counter()
 
@@ -163,6 +170,9 @@ def execute_sql_query(
                     else:
                         converted_row.append(value)
 
+                elif hasattr(value, "item"):
+                    converted_row.append(value.item())
+
                 else:
                     converted_row.append(value)
 
@@ -183,7 +193,11 @@ def execute_sql_query(
     except Exception as error:
         error_message = str(error).lower()
 
-        if "timeout" in error_message or "interrupt" in error_message:
+        if (
+            "interrupt" in error_message
+            or "interrupted" in error_message
+            or "timeout" in error_message
+        ):
             raise ValueError(
                 "SQL query exceeded the allowed execution time."
             ) from error
@@ -193,5 +207,8 @@ def execute_sql_query(
         ) from error
 
     finally:
+        if timeout_timer is not None:
+            timeout_timer.cancel()
+
         if connection is not None:
             connection.close()
