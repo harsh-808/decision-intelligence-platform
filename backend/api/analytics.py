@@ -40,11 +40,16 @@ def clean_dataset_endpoint(dataset_id: str, strategy: str = "median"):
         )
 
     try:
-        cleaning_report = clean_dataset(df, strategy=strategy)
+        # clean_dataset returns both the cleaned DataFrame and report.
+        cleaned_df, cleaning_report = clean_dataset(
+            df,
+            strategy=strategy
+        )
 
+        # Convert the cleaned DataFrame into JSON-compatible records.
         cleaned_data = (
-            df.astype(object)
-            .where(pd.notna(df), None)
+            cleaned_df.astype(object)
+            .where(pd.notna(cleaned_df), None)
             .to_dict(orient="records")
         )
 
